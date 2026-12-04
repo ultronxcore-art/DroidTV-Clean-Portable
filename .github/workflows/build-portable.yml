@@ -125,8 +125,9 @@ jobs:
           $distDir = "dist-portable/DroidTV-Clean-Portable"
           New-Item -ItemType Directory -Force -Path $distDir
 
-          # Copia o executável principal compilado pelo Tauri
-          $exe = Get-ChildItem -Path "src-tauri/target/${{ matrix.target }}/release/*.exe" | Where-Object { $_.Name -notmatch "build-script" } | Select-Object -First 1
+          # Copia o executável principal compilado pelo Tauri (exclui sidecars adb/scrcpy)
+          $exe = Get-ChildItem -Path "src-tauri/target/${{ matrix.target }}/release/*.exe" | Where-Object { $_.Name -notmatch "build-script|^adb\.exe$|^scrcpy\.exe$" } | Select-Object -First 1
+          if (-not $exe) { throw "Executável principal da aplicação não encontrado!" }
           Copy-Item $exe.FullName "$distDir/"
 
           # Copia sidecars e DLLs necessárias para rodar diretamente de qualquer pasta ou pen USB

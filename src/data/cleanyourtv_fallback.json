@@ -217,7 +217,7 @@
         "category": "telemetry_ads",
         "risk": "safe",
         "action": "disable",
-        "description": "Reconhecimento automático de conteúdo (rastreio do que vê na TV)."
+        "description": "Reconhecimento automático de conteúdo (rastreio do que vês na TV)."
       },
       {
         "package": "com.sony.dtv.recommendationservice",

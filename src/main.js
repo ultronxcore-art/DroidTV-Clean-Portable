@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { createIcons, icons } from 'lucide';
 import fallbackDb from './data/cleanyourtv_fallback.json';
+import { applyTranslations, getLang, getLocalizedPkgMeta, setLang, t } from './i18n.js';
 
 // ---------------------------------------------------------------------------
 // Application State
@@ -52,15 +53,15 @@ function showToast(message, type = 'info') {
 
 function logConsole(command, stdout = '', stderr = '', success = true) {
   const logEl = $('#adb-console-log');
-  if (logEl.children.length === 1 && logEl.firstElementChild.textContent.includes('Consola pronta')) {
+  if (logEl.children.length === 1 && logEl.firstElementChild?.dataset?.i18n?.startsWith('console.log.')) {
     logEl.innerHTML = '';
   }
-  const time = new Date().toLocaleTimeString('pt-PT');
+  const time = new Date().toLocaleTimeString(getLang() === 'en' ? 'en-GB' : 'pt-PT');
   const entry = document.createElement('div');
   entry.className = 'rounded-lg bg-surface-950/80 border border-slate-800/80 p-2.5 space-y-1';
   const badge = success
-    ? '<span class="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">OK</span>'
-    : '<span class="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/15 text-rose-400 border border-rose-500/30">ERRO</span>';
+    ? `<span class="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">${t('console.badge.ok')}</span>`
+    : `<span class="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/15 text-rose-400 border border-rose-500/30">${t('console.badge.err')}</span>`;
 
   entry.innerHTML = `
     <div class="flex items-center justify-between gap-2">
@@ -88,7 +89,7 @@ function escapeHtml(str) {
 // ---------------------------------------------------------------------------
 // Confirmation Modal
 // ---------------------------------------------------------------------------
-function openConfirmModal({ title, pkg, message, confirmText = 'Confirmar', danger = false }) {
+function openConfirmModal({ title, pkg, message, confirmText = t('modal.confirm'), danger = false }) {
   return new Promise((resolve) => {
     const modal = $('#confirm-modal');
     $('#modal-title').textContent = title;
@@ -171,7 +172,7 @@ function recordDeviceInHistory(info) {
 async function connectToTarget(targetInput) {
   const raw = targetInput.trim();
   if (!raw) {
-    showToast('Introduz um IP:Porta ou seleciona um dispositivo.', 'warning');
+    showToast(t('toast.enterIp'), 'warning');
     return;
   }
 
@@ -187,7 +188,7 @@ async function connectToTarget(targetInput) {
       const res = await invoke('adb_connect', { ipPort: activeTarget });
       logConsole(res.command, res.stdout, res.stderr, res.success);
       if (!res.success || /unable to connect|failed/i.test(res.stdout)) {
-        showToast(res.stdout || res.stderr || 'Falha ao ligar via ADB.', 'error');
+        showToast(res.stdout || res.stderr || t('toast.connectFailed'), 'error');
         return;
       }
     }
@@ -198,7 +199,7 @@ async function connectToTarget(targetInput) {
     $('#btn-save-alias').classList.remove('hidden');
 
     await loadDeviceDetailsAndPackages();
-    showToast(`Ligado a ${activeTarget}`, 'success');
+    showToast(t('toast.connected', { target: activeTarget }), 'success');
   } catch (err) {
     logConsole(`adb connect ${raw}`, '', String(err), false);
     showToast(String(err), 'error');
@@ -224,9 +225,25 @@ async function disconnectTarget() {
   $('#btn-disconnect').classList.add('hidden');
   $('#btn-save-alias').classList.add('hidden');
   $('#device-info-card').classList.add('hidden');
-  $('#device-subtitle').textContent = 'Nenhum dispositivo ligado';
+  $('#device-subtitle').textContent = t('header.subtitle.disconnected');
   renderPackages();
-  showToast('Dispositivo desligado.', 'info');
+  showToast(t('toast.disconnected'), 'info');
+}
+
+function updateDeviceInfoUI() {
+  if (!state.deviceInfo) {
+    $('#device-subtitle').textContent = t('header.subtitle.disconnected');
+    return;
+  }
+  const info = state.deviceInfo;
+  const title = `${info.manufacturer || 'Android'} ${info.model || 'TV'}`.trim();
+  $('#device-subtitle').textContent = `${title} • ${info.target}`;
+  $('#card-model').textContent = info.model || info.target;
+  $('#card-brand').textContent = info.manufacturer
+    ? t('sidebar.brand.label', { brand: info.manufacturer })
+    : t('sidebar.brand.unknown');
+  $('#card-android').textContent = `Android ${info.android_version || '?'} (SDK ${info.sdk_version || '?'})`;
+  $('#device-info-card').classList.remove('hidden');
 }
 
 async function loadDeviceDetailsAndPackages() {
@@ -234,20 +251,18 @@ async function loadDeviceDetailsAndPackages() {
   const info = await invoke('get_device_info', { target: state.target });
   state.deviceInfo = info;
 
-  const title = `${info.manufacturer || 'Android'} ${info.model || 'TV'}`.trim();
-  $('#device-subtitle').textContent = `${title} • ${info.target}`;
-  $('#card-model').textContent = info.model || info.target;
-  $('#card-brand').textContent = info.manufacturer ? `Marca: ${info.manufacturer}` : 'Marca desconhecida';
-  $('#card-android').textContent = `Android ${info.android_version || '?'} (SDK ${info.sdk_version || '?'})`;
-  $('#device-info-card').classList.remove('hidden');
-
+  updateDeviceInfoUI();
   recordDeviceInHistory(info);
 
   const pkgs = await invoke('list_packages', { target: state.target });
   state.packages = pkgs;
   logConsole(
     `adb -s ${state.target} shell pm list packages`,
-    `${pkgs.system.length} sistema | ${pkgs.third_party.length} terceiros | ${pkgs.disabled.length} desativados`,
+    t('console.packagesSummary', {
+      system: pkgs.system.length,
+      thirdParty: pkgs.third_party.length,
+      disabled: pkgs.disabled.length,
+    }),
     '',
     true
   );
@@ -306,22 +321,22 @@ function buildSystemCatalog() {
     if (isProtected) risk = 'protected';
     else if (isSetupWizard) risk = 'caution';
 
+    const localizedMeta = getLocalizedPkgMeta(pkg, meta);
+
     rows.push({
       package: pkg,
       name: meta?.name || (isSetupWizard ? 'Android TV Setup Wizard' : pkg),
       description:
-        meta?.description ||
+        localizedMeta.description ||
         (isProtected
-          ? 'Pacote crítico de sistema protegido contra desativação.'
+          ? t('pkg.desc.protected')
           : isSetupWizard
-            ? 'Assistente de configuração inicial da TV.'
-            : 'Pacote de sistema detetado no dispositivo.'),
+            ? t('pkg.desc.setupWizard')
+            : t('pkg.desc.system')),
       warning:
-        meta?.warning ||
-        (isSetupWizard
-          ? 'Só deve ser desativado após a configuração inicial da TV estar concluída.'
-          : ''),
-      layer: meta?.layer || (isProtected ? 'Zona Vermelha' : 'Sistema'),
+        localizedMeta.warning ||
+        (isSetupWizard ? t('pkg.warn.setupWizard') : ''),
+      layer: meta?.layer || (isProtected ? t('layer.protected') : t('layer.system')),
       risk,
       isOem: meta?.layer?.startsWith('OEM') || false,
       isRecommended: Boolean(meta) && !isProtected,
@@ -338,19 +353,19 @@ function buildSystemCatalog() {
 
 function getRiskBadge(risk, isDisabled) {
   if (isDisabled) {
-    return '<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">Desativado</span>';
+    return `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">${t('badge.disabled')}</span>`;
   }
   switch (risk) {
     case 'safe':
-      return '<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Seguro</span>';
+      return `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">${t('badge.safe')}</span>`;
     case 'caution':
-      return '<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">Zona Amarela</span>';
+      return `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">${t('badge.caution')}</span>`;
     case 'launcher_guard':
-      return '<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30">Launcher Guard</span>';
+      return `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30">${t('badge.launcher_guard')}</span>`;
     case 'protected':
-      return '<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">Zona Vermelha</span>';
+      return `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">${t('badge.protected')}</span>`;
     default:
-      return '<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-800 text-slate-400 border border-slate-700/70">Sistema</span>';
+      return `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-800 text-slate-400 border border-slate-700/70">${t('badge.system')}</span>`;
   }
 }
 
@@ -369,8 +384,8 @@ function renderSystemList() {
     container.innerHTML = `
       <div class="empty-state">
         <i data-lucide="tv-2" class="w-10 h-10 text-slate-600 mb-2"></i>
-        <p class="text-sm font-medium text-slate-300">Liga uma Android TV ou Box para analisar pacotes</p>
-        <p class="text-xs text-slate-500 mt-1">Usa o campo de IP:Porta acima ou liga por cabo USB.</p>
+        <p class="text-sm font-medium text-slate-300">${t('system.empty.title')}</p>
+        <p class="text-xs text-slate-500 mt-1">${t('system.empty.subtitle')}</p>
       </div>`;
     $('#btn-disable-safe-bulk').classList.add('hidden');
     refreshIcons();
@@ -384,7 +399,7 @@ function renderSystemList() {
   const bulkBtn = $('#btn-disable-safe-bulk');
   if (safeActiveCount > 0) {
     bulkBtn.classList.remove('hidden');
-    bulkBtn.querySelector('span').textContent = `Desativar ${safeActiveCount} Seguros`;
+    bulkBtn.querySelector('span').textContent = t('system.btn.disableSafeCount', { count: safeActiveCount });
   } else {
     bulkBtn.classList.add('hidden');
   }
@@ -404,7 +419,7 @@ function renderSystemList() {
     container.innerHTML = `
       <div class="empty-state">
         <i data-lucide="filter-x" class="w-8 h-8 text-slate-600 mb-2"></i>
-        <p class="text-sm text-slate-300">Nenhum pacote encontrado neste filtro.</p>
+        <p class="text-sm text-slate-300">${t('system.empty.filtered')}</p>
       </div>`;
     refreshIcons();
     return;
@@ -413,10 +428,10 @@ function renderSystemList() {
   container.innerHTML = filtered
     .map((item) => {
       const actionBtn = item.isProtected
-        ? `<button disabled class="text-xs px-3 py-1.5 rounded-lg bg-rose-950/40 text-rose-400/60 border border-rose-500/20 cursor-not-allowed">Protegido</button>`
+        ? `<button disabled class="text-xs px-3 py-1.5 rounded-lg bg-rose-950/40 text-rose-400/60 border border-rose-500/20 cursor-not-allowed">${t('pkg.btn.protected')}</button>`
         : item.isDisabled
-          ? `<button data-action="enable" data-pkg="${escapeHtml(item.package)}" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-medium transition">Reativar</button>`
-          : `<button data-action="disable" data-pkg="${escapeHtml(item.package)}" class="text-xs px-3 py-1.5 rounded-lg bg-surface-800 hover:bg-amber-500/20 hover:text-amber-300 hover:border-amber-500/40 text-slate-200 border border-slate-700 font-medium transition">Desativar</button>`;
+          ? `<button data-action="enable" data-pkg="${escapeHtml(item.package)}" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-medium transition">${t('pkg.btn.enable')}</button>`
+          : `<button data-action="disable" data-pkg="${escapeHtml(item.package)}" class="text-xs px-3 py-1.5 rounded-lg bg-surface-800 hover:bg-amber-500/20 hover:text-amber-300 hover:border-amber-500/40 text-slate-200 border border-slate-700 font-medium transition">${t('pkg.btn.disable')}</button>`;
 
       return `
         <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-900/70 border border-slate-800/80 hover:border-slate-700 transition">
@@ -444,8 +459,8 @@ function renderThirdPartyList() {
     container.innerHTML = `
       <div class="empty-state">
         <i data-lucide="package-open" class="w-10 h-10 text-slate-600 mb-2"></i>
-        <p class="text-sm font-medium text-slate-300">Sem apps de terceiros carregadas</p>
-        <p class="text-xs text-slate-500 mt-1">Liga um dispositivo para listar as aplicações instaladas.</p>
+        <p class="text-sm font-medium text-slate-300">${t('thirdparty.empty.title')}</p>
+        <p class="text-xs text-slate-500 mt-1">${t('thirdparty.empty.subtitle')}</p>
       </div>`;
     refreshIcons();
     return;
@@ -459,7 +474,7 @@ function renderThirdPartyList() {
   if (list.length === 0) {
     container.innerHTML = `
       <div class="empty-state">
-        <p class="text-sm text-slate-300">Nenhuma aplicação de terceiros encontrada.</p>
+        <p class="text-sm text-slate-300">${t('thirdparty.empty.filtered')}</p>
       </div>`;
     return;
   }
@@ -470,10 +485,10 @@ function renderThirdPartyList() {
       <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-900/70 border border-slate-800/80 hover:border-slate-700 transition">
         <div class="min-w-0">
           <p class="text-sm font-mono text-slate-200 truncate">${escapeHtml(pkg)}</p>
-          <p class="text-[11px] text-slate-500">App de terceiros (utilizador)</p>
+          <p class="text-[11px] text-slate-500">${t('thirdparty.row.label')}</p>
         </div>
         <button data-action="uninstall" data-pkg="${escapeHtml(pkg)}" class="btn-danger-soft text-xs px-3 py-1.5 rounded-lg font-medium shrink-0">
-          Desinstalar
+          ${t('thirdparty.btn.uninstall')}
         </button>
       </div>
     `
@@ -491,10 +506,10 @@ async function handlePackageAction(action, pkg) {
     const catalogItem = buildSystemCatalog().find((r) => r.package === pkg);
     if (catalogItem && (catalogItem.risk === 'caution' || catalogItem.risk === 'launcher_guard')) {
       const ok = await openConfirmModal({
-        title: catalogItem.risk === 'launcher_guard' ? 'Aviso de Launcher' : 'Aviso de Funcionalidade (Zona Amarela)',
+        title: catalogItem.risk === 'launcher_guard' ? t('modal.launcher.title') : t('modal.caution.title'),
         pkg,
-        message: catalogItem.warning || 'Este pacote afeta funcionalidades importantes da TV. Tens a certeza que queres desativá-lo?',
-        confirmText: 'Desativar Mesmo Assim',
+        message: catalogItem.warning || t('modal.caution.defaultMsg'),
+        confirmText: t('modal.caution.confirm'),
       });
       if (!ok) return;
     }
@@ -503,10 +518,10 @@ async function handlePackageAction(action, pkg) {
       const res = await invoke('disable_system_package', { target: state.target, packageName: pkg });
       logConsole(res.command, res.stdout, res.stderr, res.success);
       if (res.success) {
-        showToast(`Desativado: ${pkg}`, 'success');
+        showToast(t('toast.disabled', { pkg }), 'success');
         await loadDeviceDetailsAndPackages();
       } else {
-        showToast(res.stderr || res.stdout || 'Erro ao desativar pacote.', 'error');
+        showToast(res.stderr || res.stdout || t('toast.disableError'), 'error');
       }
     } catch (err) {
       logConsole(`pm disable-user ${pkg}`, '', String(err), false);
@@ -517,10 +532,10 @@ async function handlePackageAction(action, pkg) {
       const res = await invoke('enable_package', { target: state.target, packageName: pkg });
       logConsole(res.command, res.stdout, res.stderr, res.success);
       if (res.success) {
-        showToast(`Reativado: ${pkg}`, 'success');
+        showToast(t('toast.enabled', { pkg }), 'success');
         await loadDeviceDetailsAndPackages();
       } else {
-        showToast(res.stderr || res.stdout || 'Erro ao reativar pacote.', 'error');
+        showToast(res.stderr || res.stdout || t('toast.enableError'), 'error');
       }
     } catch (err) {
       logConsole(`pm enable ${pkg}`, '', String(err), false);
@@ -528,10 +543,10 @@ async function handlePackageAction(action, pkg) {
     }
   } else if (action === 'uninstall') {
     const ok = await openConfirmModal({
-      title: 'Desinstalar App de Terceiros',
+      title: t('modal.uninstall.title'),
       pkg,
-      message: 'Esta ação remove completamente a aplicação do dispositivo (irreversível sem voltar a instalar o APK). Continuar?',
-      confirmText: 'Desinstalar',
+      message: t('modal.uninstall.msg'),
+      confirmText: t('modal.uninstall.confirm'),
       danger: true,
     });
     if (!ok) return;
@@ -540,10 +555,10 @@ async function handlePackageAction(action, pkg) {
       const res = await invoke('uninstall_third_party_app', { target: state.target, packageName: pkg });
       logConsole(res.command, res.stdout, res.stderr, res.success);
       if (res.success) {
-        showToast(`Desinstalado: ${pkg}`, 'success');
+        showToast(t('toast.uninstalled', { pkg }), 'success');
         await loadDeviceDetailsAndPackages();
       } else {
-        showToast(res.stderr || res.stdout || 'Erro ao desinstalar app.', 'error');
+        showToast(res.stderr || res.stdout || t('toast.uninstallError'), 'error');
       }
     } catch (err) {
       logConsole(`adb uninstall ${pkg}`, '', String(err), false);
@@ -558,10 +573,10 @@ async function disableSafeBulk() {
   if (safePkgs.length === 0) return;
 
   const ok = await openConfirmModal({
-    title: 'Desativar Bloatware Seguro',
-    pkg: `${safePkgs.length} pacotes selecionados`,
-    message: 'Todos os pacotes marcados como "Seguro" (telemetria, anúncios e bloatware OEM) serão desativados de forma reversível.',
-    confirmText: `Desativar ${safePkgs.length} Pacotes`,
+    title: t('modal.bulk.title'),
+    pkg: t('modal.bulk.pkg', { count: safePkgs.length }),
+    message: t('modal.bulk.msg'),
+    confirmText: t('modal.bulk.confirm', { count: safePkgs.length }),
   });
   if (!ok) return;
 
@@ -578,7 +593,7 @@ async function disableSafeBulk() {
       logConsole(`pm disable-user ${item.package}`, '', String(err), false);
     }
   }
-  showToast(`${successCount} de ${safePkgs.length} pacotes desativados.`, 'success');
+  showToast(t('toast.bulkDone', { success: successCount, total: safePkgs.length }), 'success');
   await loadDeviceDetailsAndPackages();
 }
 
@@ -587,11 +602,11 @@ async function disableSafeBulk() {
 // ---------------------------------------------------------------------------
 async function refreshUsbDevices() {
   const listEl = $('#usb-devices-list');
-  listEl.innerHTML = '<div class="p-2 text-slate-400">A procurar dispositivos...</div>';
+  listEl.innerHTML = `<div class="p-2 text-slate-400">${t('usb.scanning')}</div>`;
   try {
     const devices = await invoke('adb_devices');
     if (devices.length === 0) {
-      listEl.innerHTML = '<div class="p-2 text-slate-500">Nenhum dispositivo ADB detetado.</div>';
+      listEl.innerHTML = `<div class="p-2 text-slate-500">${t('usb.none')}</div>`;
       return;
     }
     listEl.innerHTML = devices
@@ -602,7 +617,7 @@ async function refreshUsbDevices() {
             <p class="font-mono text-slate-200">${escapeHtml(d.serial)}</p>
             <p class="text-[10px] text-slate-400 uppercase">${escapeHtml(d.connection_type)} • ${escapeHtml(d.status)}</p>
           </div>
-          <span class="text-[11px] text-blue-400 font-medium">Ligar</span>
+          <span class="text-[11px] text-blue-400 font-medium">${t('usb.connect')}</span>
         </button>
       `
       )
@@ -615,7 +630,7 @@ async function refreshUsbDevices() {
 function renderHistoryDropdown() {
   const listEl = $('#history-list');
   if (state.appState.history.length === 0) {
-    listEl.innerHTML = '<div class="p-2 text-slate-500">Sem histórico de TVs ainda.</div>';
+    listEl.innerHTML = `<div class="p-2 text-slate-500">${t('history.empty')}</div>`;
     return;
   }
   listEl.innerHTML = state.appState.history
@@ -626,7 +641,7 @@ function renderHistoryDropdown() {
           <p class="font-medium text-slate-200 truncate">${escapeHtml(h.name)}</p>
           <p class="font-mono text-[10px] text-slate-400 truncate">${escapeHtml(h.target)}</p>
         </div>
-        <span class="text-[11px] text-blue-400 shrink-0">Ligar</span>
+        <span class="text-[11px] text-blue-400 shrink-0">${t('history.connect')}</span>
       </button>
     `
     )
@@ -640,10 +655,16 @@ function updateDbStatusUI() {
   const cy = state.appState.cleanyourtv;
   if (cy?.sha) {
     const shortSha = cy.sha.slice(0, 7);
-    $('#db-status-text').textContent = `CleanYourTV (${shortSha})`;
-    $('#sync-detail-text').textContent = `Último commit: ${shortSha} — ${cy.commitMessage || ''}`;
+    $('#db-status-text').textContent = t('sidebar.db.synced', { sha: shortSha });
+    $('#sync-detail-text').textContent = t('console.db.lastCommit', {
+      sha: shortSha,
+      message: cy.commitMessage || '',
+    });
   } else {
-    $('#db-status-text').textContent = `Fallback offline (v${state.db.meta?.schema_version || '1.0.0'})`;
+    $('#db-status-text').textContent = t('sidebar.db.fallback', {
+      version: state.db.meta?.schema_version || '1.0.0',
+    });
+    $('#sync-detail-text').textContent = t('console.db.repo');
   }
 }
 
@@ -661,10 +682,10 @@ async function checkCleanYourTvUpdates(silent = false) {
       await savePersistentState();
       updateDbStatusUI();
       if (!silent) {
-        showToast(`Lista CleanYourTV sincronizada (${info.latest_sha.slice(0, 7)}).`, 'success');
+        showToast(t('toast.dbSynced', { sha: info.latest_sha.slice(0, 7) }), 'success');
       }
     } else if (!silent) {
-      showToast('Já tens a versão mais recente do CleanYourTV.', 'info');
+      showToast(t('toast.dbLatest'), 'info');
     }
   } catch (err) {
     if (!silent) {
@@ -677,9 +698,24 @@ async function checkCleanYourTvUpdates(silent = false) {
 // Event Wiring
 // ---------------------------------------------------------------------------
 function init() {
+  applyTranslations();
+  updateDbStatusUI();
+  updateDeviceInfoUI();
+  renderPackages();
   refreshIcons();
   loadPersistentState();
   checkCleanYourTvUpdates(true);
+
+  // Language switcher
+  $$('[data-lang-btn]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setLang(btn.dataset.langBtn);
+      updateDbStatusUI();
+      updateDeviceInfoUI();
+      renderPackages();
+      renderHistoryDropdown();
+    });
+  });
 
   // Tabs
   $$('.nav-tab').forEach((btn) => {
@@ -729,12 +765,12 @@ function init() {
   $('#btn-save-alias').addEventListener('click', () => {
     if (!state.target) return;
     const current = state.appState.history.find((h) => h.target === state.target);
-    const name = window.prompt('Nome personalizado para esta TV/Box:', current?.name || 'TV Sala');
+    const name = window.prompt(t('prompt.alias'), current?.name || t('prompt.aliasDefault'));
     if (name && current) {
       current.name = name.trim();
       savePersistentState();
       renderHistoryDropdown();
-      showToast(`Nome guardado: ${current.name}`, 'success');
+      showToast(t('toast.aliasSaved', { name: current.name }), 'success');
     }
   });
 
@@ -776,7 +812,7 @@ function init() {
   // Scrcpy
   $('#btn-start-scrcpy').addEventListener('click', async () => {
     if (!state.target) {
-      showToast('Liga primeiro uma TV/Box para iniciar o Scrcpy.', 'warning');
+      showToast(t('toast.connectScrcpy'), 'warning');
       return;
     }
     const maxSizeVal = $('#scrcpy-max-size').value;
@@ -825,14 +861,14 @@ function init() {
   // Turbo Tweaks
   $('#btn-apply-turbo').addEventListener('click', async () => {
     if (!state.target) {
-      showToast('Liga primeiro uma TV/Box para aplicar os tweaks.', 'warning');
+      showToast(t('toast.connectTweaks'), 'warning');
       return;
     }
     const scale = $('#turbo-scale').value;
     try {
       const results = await invoke('apply_turbo_tweaks', { target: state.target, scale });
       results.forEach((r) => logConsole(r.command, r.stdout, r.stderr, r.success));
-      showToast(`Modo Turbo (${scale}x) aplicado com sucesso!`, 'success');
+      showToast(t('toast.turboApplied', { scale }), 'success');
     } catch (err) {
       logConsole('apply_turbo_tweaks', '', String(err), false);
       showToast(String(err), 'error');
@@ -842,13 +878,13 @@ function init() {
   // CleanYourTV Updates & Console
   $('#btn-check-updates').addEventListener('click', () => checkCleanYourTvUpdates(false));
   $('#btn-clear-console').addEventListener('click', () => {
-    $('#adb-console-log').innerHTML = '<div class="text-slate-500">Consola limpa.</div>';
+    $('#adb-console-log').innerHTML = `<div data-i18n="console.log.cleared" class="text-slate-500">${t('console.log.cleared')}</div>`;
   });
 }
 
 async function sendKey(keycode) {
   if (!state.target) {
-    showToast('Liga primeiro uma TV/Box para usar o comando.', 'warning');
+    showToast(t('toast.connectRemote'), 'warning');
     return;
   }
   try {

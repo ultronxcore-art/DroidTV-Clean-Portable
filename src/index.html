@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="pt-PT" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DroidTV Clean Portable</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="bg-surface-950 text-slate-100 antialiased selection:bg-accent-500/30 selection:text-accent-200 overflow-hidden h-screen flex flex-col">
+
+  <!-- Top Connection Bar -->
+  <header class="shrink-0 border-b border-slate-800/80 bg-surface-900/90 backdrop-blur-md px-5 py-3 flex flex-wrap items-center justify-between gap-3 z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500/20 to-emerald-500/20 border border-blue-500/30 flex items-center justify-center shadow-inner">
+        <i data-lucide="tv" class="w-5 h-5 text-blue-400"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm font-semibold tracking-tight text-white">DroidTV Clean</h1>
+          <span class="text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700/70">Portable</span>
+        </div>
+        <p id="device-subtitle" class="text-xs text-slate-400">Nenhum dispositivo ligado</p>
+      </div>
+    </div>
+
+    <!-- ADB Connection Controls -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <div class="relative flex items-center">
+        <i data-lucide="wifi" class="w-4 h-4 text-slate-500 absolute left-3 pointer-events-none"></i>
+        <input
+          id="adb-ip-input"
+          type="text"
+          placeholder="192.168.1.50:5555"
+          class="pl-9 pr-3 py-1.5 w-52 text-sm bg-surface-800 border border-slate-700/80 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 font-mono transition"
+        />
+      </div>
+
+      <button id="btn-connect" class="btn-primary text-sm px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 font-medium">
+        <i data-lucide="plug" class="w-4 h-4"></i>
+        <span>Ligar</span>
+      </button>
+
+      <button id="btn-disconnect" class="hidden btn-danger-soft text-sm px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium">
+        <i data-lucide="unplug" class="w-4 h-4"></i>
+        <span>Desligar</span>
+      </button>
+
+      <div class="h-6 w-px bg-slate-800 mx-0.5"></div>
+
+      <!-- USB Devices Dropdown -->
+      <div class="relative">
+        <button id="btn-usb-scan" title="Procurar dispositivos USB / ADB" class="btn-secondary text-xs px-2.5 py-1.5 rounded-lg flex items-center gap-1.5">
+          <i data-lucide="usb" class="w-3.5 h-3.5 text-slate-400"></i>
+          <span>USB / Ativos</span>
+        </button>
+        <div id="usb-dropdown" class="hidden absolute right-0 mt-2 w-72 bg-surface-800 border border-slate-700 rounded-xl shadow-2xl p-2 z-50">
+          <div class="flex items-center justify-between px-2 py-1 mb-1">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Dispositivos ADB</span>
+            <button id="btn-refresh-devices" class="text-xs text-blue-400 hover:text-blue-300">Atualizar</button>
+          </div>
+          <div id="usb-devices-list" class="space-y-1 max-h-48 overflow-y-auto text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Saved History Dropdown -->
+      <div class="relative">
+        <button id="btn-history" title="Histórico de TVs" class="btn-secondary text-xs px-2.5 py-1.5 rounded-lg flex items-center gap-1.5">
+          <i data-lucide="history" class="w-3.5 h-3.5 text-slate-400"></i>
+          <span>Histórico</span>
+        </button>
+        <div id="history-dropdown" class="hidden absolute right-0 mt-2 w-80 bg-surface-800 border border-slate-700 rounded-xl shadow-2xl p-2 z-50">
+          <div class="flex items-center justify-between px-2 py-1 mb-1">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">TVs Recentes</span>
+            <button id="btn-save-alias" class="hidden text-xs text-emerald-400 hover:text-emerald-300">+ Guardar nome</button>
+          </div>
+          <div id="history-list" class="space-y-1 max-h-56 overflow-y-auto text-xs"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- Sidebar Navigation -->
+    <aside class="w-60 shrink-0 border-r border-slate-800/80 bg-surface-900/60 flex flex-col justify-between p-3">
+      <nav class="space-y-1">
+        <button data-tab="system" class="nav-tab active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          <span>Sistema &amp; Bloatware</span>
+        </button>
+        <button data-tab="thirdparty" class="nav-tab w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="package" class="w-4 h-4"></i>
+          <span>Apps de Terceiros</span>
+        </button>
+        <button data-tab="mirror" class="nav-tab w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="cast" class="w-4 h-4"></i>
+          <span>Espelhamento &amp; Comando</span>
+        </button>
+        <button data-tab="console" class="nav-tab w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="terminal" class="w-4 h-4"></i>
+          <span>Consola ADB &amp; Tweaks</span>
+        </button>
+      </nav>
+
+      <!-- Device Card & Sync Status -->
+      <div class="space-y-2.5">
+        <div id="device-info-card" class="hidden rounded-xl bg-surface-800/80 border border-slate-700/60 p-3 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              Ligado
+            </span>
+            <button id="btn-reload-packages" title="Recarregar pacotes" class="text-slate-400 hover:text-white transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <p id="card-model" class="text-xs font-semibold text-white truncate">—</p>
+          <p id="card-brand" class="text-[11px] text-slate-400 truncate">—</p>
+          <p id="card-android" class="text-[11px] font-mono text-slate-400">—</p>
+        </div>
+
+        <div class="rounded-xl bg-surface-800/40 border border-slate-800 p-2.5 text-[11px] text-slate-400 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-medium text-slate-300">CleanYourTV DB</span>
+            <span id="db-status-dot" class="w-2 h-2 rounded-full bg-blue-400"></span>
+          </div>
+          <p id="db-status-text" class="truncate text-slate-500">Fallback offline (v1.0.0)</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Tab Content Area -->
+    <main class="flex-1 overflow-y-auto p-6 bg-surface-950">
+
+      <!-- TAB 1: Sistema & Bloatware -->
+      <section id="tab-system" class="tab-panel space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold text-white">Sistema &amp; Bloatware (Desativação Reversível)</h2>
+            <p class="text-xs text-slate-400">Apps de sistema são desativadas com <code class="text-slate-300">pm disable-user --user 0</code> e podem ser reativadas a qualquer momento.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-disable-safe-bulk" class="hidden btn-secondary text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Desativar Seguros Detetados</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filters & Search -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-surface-900/70 border border-slate-800/80 p-3 rounded-xl">
+          <div class="flex flex-wrap items-center gap-1.5" id="system-filters">
+            <button data-filter="recommended" class="filter-pill active">Recomendados</button>
+            <button data-filter="oem" class="filter-pill">Marca OEM</button>
+            <button data-filter="disabled" class="filter-pill">Desativados (<span id="count-disabled">0</span>)</button>
+            <button data-filter="all" class="filter-pill">Todos Sistema (<span id="count-system">0</span>)</button>
+            <button data-filter="protected" class="filter-pill">Zona Protegida</button>
+          </div>
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="system-search" type="text" placeholder="Filtrar pacote ou nome..." class="pl-8 pr-3 py-1.5 w-60 text-xs bg-surface-800 border border-slate-700/80 rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
+
+        <!-- Packages Table / List -->
+        <div id="system-list" class="space-y-2">
+          <div class="empty-state">
+            <i data-lucide="tv-2" class="w-10 h-10 text-slate-600 mb-2"></i>
+            <p class="text-sm font-medium text-slate-300">Liga uma Android TV ou Box para analisar pacotes</p>
+            <p class="text-xs text-slate-500 mt-1">Usa o campo de IP:Porta acima ou liga por cabo USB.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Apps de Terceiros -->
+      <section id="tab-thirdparty" class="tab-panel hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold text-white">Apps de Terceiros (<span id="count-thirdparty">0</span>)</h2>
+            <p class="text-xs text-slate-400">Aplicações instaladas pelo utilizador (<code class="text-slate-300">pm list packages -3</code>). A desinstalação é definitiva.</p>
+          </div>
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="thirdparty-search" type="text" placeholder="Procurar app..." class="pl-8 pr-3 py-1.5 w-64 text-xs bg-surface-800 border border-slate-700/80 rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
+
+        <div id="thirdparty-list" class="space-y-2">
+          <div class="empty-state">
+            <i data-lucide="package-open" class="w-10 h-10 text-slate-600 mb-2"></i>
+            <p class="text-sm font-medium text-slate-300">Sem apps de terceiros carregadas</p>
+            <p class="text-xs text-slate-500 mt-1">Liga um dispositivo para listar as aplicações instaladas.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Espelhamento & Comando -->
+      <section id="tab-mirror" class="tab-panel hidden space-y-5">
+        <div>
+          <h2 class="text-lg font-semibold text-white">Espelhamento (Scrcpy) &amp; Comando Virtual</h2>
+          <p class="text-xs text-slate-400">Projeta o ecrã da TV no computador e controla a navegação remotamente via ADB.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Scrcpy Card -->
+          <div class="rounded-2xl bg-surface-900/80 border border-slate-800 p-5 space-y-5">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center">
+                <i data-lucide="monitor-play" class="w-5 h-5 text-blue-400"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-semibold text-white">Espelhamento Scrcpy</h3>
+                <p class="text-xs text-slate-400">Abre numa janela independente de baixa latência</p>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1.5">Resolução Máxima</label>
+                <select id="scrcpy-max-size" class="w-full bg-surface-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-blue-500">
+                  <option value="1280" selected>1280px (HD — Mais fluido)</option>
+                  <option value="1920">1920px (Full HD)</option>
+                  <option value="">Nativa (Sem limite)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1.5">Bitrate de Vídeo</label>
+                <select id="scrcpy-bitrate" class="w-full bg-surface-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-blue-500">
+                  <option value="4" selected>4 Mbps (Wi-Fi estável)</option>
+                  <option value="8">8 Mbps (Alta qualidade)</option>
+                  <option value="2">2 Mbps (Rede lenta)</option>
+                </select>
+              </div>
+
+              <label class="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
+                <input id="scrcpy-no-audio" type="checkbox" class="w-4 h-4 rounded bg-surface-800 border-slate-600 text-blue-500 focus:ring-blue-500/40" />
+                <span class="text-xs text-slate-300">Desativar áudio (<code class="text-slate-400">--no-audio</code>, recomendado para boxes antigas)</span>
+              </label>
+            </div>
+
+            <button id="btn-start-scrcpy" class="w-full btn-primary py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2">
+              <i data-lucide="play" class="w-4 h-4"></i>
+              <span>Iniciar Espelhamento</span>
+            </button>
+          </div>
+
+          <!-- Virtual TV Remote Card -->
+          <div class="rounded-2xl bg-surface-900/80 border border-slate-800 p-5 flex flex-col items-center justify-between space-y-5">
+            <div class="w-full flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-semibold text-white">Comando Virtual TV</h3>
+                <p class="text-[11px] text-slate-400">Também podes usar as setas e Enter do teclado</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button data-key="164" title="Mute (164)" class="remote-btn-sm text-slate-300 hover:text-white">
+                  <i data-lucide="volume-x" class="w-4 h-4"></i>
+                </button>
+                <button data-key="26" title="Power (26)" class="remote-btn-sm text-rose-400 hover:bg-rose-500/20 border-rose-500/30">
+                  <i data-lucide="power" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- D-Pad -->
+            <div class="grid grid-cols-3 gap-2.5 w-48">
+              <div></div>
+              <button data-key="19" title="Cima (19)" class="remote-dpad-btn">
+                <i data-lucide="chevron-up" class="w-5 h-5"></i>
+              </button>
+              <div></div>
+
+              <button data-key="21" title="Esquerda (21)" class="remote-dpad-btn">
+                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+              </button>
+              <button data-key="23" title="OK / Centro (23)" class="remote-ok-btn">OK</button>
+              <button data-key="22" title="Direita (22)" class="remote-dpad-btn">
+                <i data-lucide="chevron-right" class="w-5 h-5"></i>
+              </button>
+
+              <div></div>
+              <button data-key="20" title="Baixo (20)" class="remote-dpad-btn">
+                <i data-lucide="chevron-down" class="w-5 h-5"></i>
+              </button>
+              <div></div>
+            </div>
+
+            <!-- Navigation & Media Row -->
+            <div class="w-full space-y-2.5">
+              <div class="grid grid-cols-3 gap-2">
+                <button data-key="4" class="remote-pill-btn">
+                  <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                  <span>Voltar</span>
+                </button>
+                <button data-key="3" class="remote-pill-btn">
+                  <i data-lucide="home" class="w-4 h-4"></i>
+                  <span>Home</span>
+                </button>
+                <button data-key="82" class="remote-pill-btn">
+                  <i data-lucide="menu" class="w-4 h-4"></i>
+                  <span>Menu</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <button data-key="25" class="remote-pill-btn">
+                  <i data-lucide="volume-1" class="w-4 h-4"></i>
+                  <span>Vol -</span>
+                </button>
+                <button data-key="85" class="remote-pill-btn">
+                  <i data-lucide="play-pause" class="w-4 h-4"></i>
+                  <span>Play/Pause</span>
+                </button>
+                <button data-key="24" class="remote-pill-btn">
+                  <i data-lucide="volume-2" class="w-4 h-4"></i>
+                  <span>Vol +</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Consola ADB & Tweaks -->
+      <section id="tab-console" class="tab-panel hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Modo Turbo Card -->
+          <div class="rounded-2xl bg-surface-900/80 border border-slate-800 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
+                  <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-semibold text-white">Tweaks de Fluidez (Modo Turbo)</h3>
+                  <p class="text-[11px] text-slate-400">Reduz animações e desativa anúncios personalizados</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <select id="turbo-scale" class="flex-1 bg-surface-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+                <option value="0.5" selected>Escala 0.5x (Recomendado — Rápido e suave)</option>
+                <option value="0">Escala 0x (Sem animações)</option>
+                <option value="1.0">Escala 1.0x (Padrão de fábrica)</option>
+              </select>
+              <button id="btn-apply-turbo" class="btn-primary text-xs px-3.5 py-1.5 rounded-lg font-medium whitespace-nowrap">
+                Aplicar Tweaks
+              </button>
+            </div>
+          </div>
+
+          <!-- CleanYourTV Sync Card -->
+          <div class="rounded-2xl bg-surface-900/80 border border-slate-800 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+                  <i data-lucide="database" class="w-4 h-4 text-emerald-400"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-semibold text-white">Base de Dados CleanYourTV</h3>
+                  <p id="sync-detail-text" class="text-[11px] text-slate-400">Repositório Gathin23/cleanyourtv</p>
+                </div>
+              </div>
+              <button id="btn-check-updates" class="btn-secondary text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Verificar Atualizações</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ADB Console Log -->
+        <div class="rounded-2xl bg-surface-900/90 border border-slate-800 flex flex-col h-[360px]">
+          <div class="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="terminal" class="w-4 h-4 text-slate-400"></i>
+              <span class="text-xs font-semibold text-slate-300">Consola ADB em Tempo Real</span>
+            </div>
+            <button id="btn-clear-console" class="text-xs text-slate-400 hover:text-white transition">Limpar</button>
+          </div>
+          <div id="adb-console-log" class="flex-1 overflow-y-auto p-4 font-mono text-xs space-y-2">
+            <div class="text-slate-500">Consola pronta. Os comandos ADB executados aparecerão aqui.</div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Confirmation Modal (Zona Amarela / Desinstalação) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-surface-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div id="modal-icon-wrap" class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-400"></i>
+        </div>
+        <div>
+          <h3 id="modal-title" class="text-base font-semibold text-white">Confirmar Ação</h3>
+          <p id="modal-package" class="text-xs font-mono text-slate-400 mt-0.5"></p>
+        </div>
+      </div>
+      <p id="modal-message" class="text-sm text-slate-300 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="modal-cancel" class="btn-secondary text-xs px-4 py-2 rounded-lg">Cancelar</button>
+        <button id="modal-confirm" class="btn-primary text-xs px-4 py-2 rounded-lg font-semibold">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 space-y-2 z-50 pointer-events-none"></div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

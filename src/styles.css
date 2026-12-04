@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2a3349;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3b4866;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white shadow-sm shadow-blue-900/40 transition disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-secondary {
+    @apply bg-surface-800 hover:bg-surface-700 text-slate-200 border border-slate-700/80 transition disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-danger-soft {
+    @apply bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition;
+  }
+
+  .nav-tab {
+    @apply text-slate-400 hover:text-slate-100 hover:bg-surface-800/70;
+  }
+
+  .nav-tab.active {
+    @apply bg-blue-600/15 text-blue-400 border border-blue-500/30;
+  }
+
+  .filter-pill {
+    @apply text-xs px-3 py-1 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-surface-800 transition font-medium;
+  }
+
+  .filter-pill.active {
+    @apply bg-blue-600/20 text-blue-300 border border-blue-500/30;
+  }
+
+  .empty-state {
+    @apply flex flex-col items-center justify-center py-16 px-4 rounded-2xl border border-dashed border-slate-800 bg-surface-900/30 text-center;
+  }
+
+  .remote-dpad-btn {
+    @apply h-12 rounded-xl bg-surface-800 hover:bg-surface-700 active:scale-95 border border-slate-700/80 flex items-center justify-center text-slate-200 transition shadow;
+  }
+
+  .remote-ok-btn {
+    @apply h-12 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold text-sm flex items-center justify-center transition shadow-lg shadow-blue-900/40;
+  }
+
+  .remote-pill-btn {
+    @apply py-2.5 px-3 rounded-xl bg-surface-800 hover:bg-surface-700 active:scale-95 border border-slate-700/80 flex items-center justify-center gap-1.5 text-xs font-medium text-slate-200 transition;
+  }
+
+  .remote-btn-sm {
+    @apply w-9 h-9 rounded-lg bg-surface-800 hover:bg-surface-700 active:scale-95 border border-slate-700/80 flex items-center justify-center transition;
+  }
+}

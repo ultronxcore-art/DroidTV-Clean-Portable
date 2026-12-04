@@ -1,0 +1,277 @@
+{
+  "meta": {
+    "source": "Gathin23/cleanyourtv (fallback offline)",
+    "schema_version": "1.0.0",
+    "last_updated": "2026-12-04"
+  },
+  "alternative_launchers": [
+    "com.spocky.projengmenu",
+    "me.efesser.flauncher",
+    "com.wolf.firelauncher",
+    "ca.dstudio.atvlauncher.free",
+    "ca.dstudio.atvlauncher.pro",
+    "com.sflauncher.app",
+    "app.dispatchlauncher.android"
+  ],
+  "stock_launchers": [
+    "com.google.android.tvlauncher",
+    "com.google.android.apps.tv.launcherx"
+  ],
+  "protected_packages": [
+    "com.google.android.gms",
+    "com.android.vending",
+    "com.google.android.webview",
+    "com.android.webview",
+    "com.android.systemui",
+    "com.android.settings",
+    "org.droidtv.playtv",
+    "org.droidtv.ambilight"
+  ],
+  "protected_prefixes": [
+    "com.sony.dtv.tvinput",
+    "org.droidtv.ambilight"
+  ],
+  "universal_android_tv": [
+    {
+      "package": "com.google.android.tvrecommendations",
+      "name": "Android TV Core Recommendations",
+      "category": "telemetry_ads",
+      "risk": "safe",
+      "action": "disable",
+      "description": "Remove linhas de recomendações e anúncios patrocinados no ecrã inicial."
+    },
+    {
+      "package": "com.google.android.feedback",
+      "name": "Google Feedback",
+      "category": "telemetry_ads",
+      "risk": "safe",
+      "action": "disable",
+      "description": "Serviço de envio de feedback e diagnósticos para a Google."
+    },
+    {
+      "package": "com.google.android.tv.bugreportsender",
+      "name": "Bug Report Sender",
+      "category": "telemetry_ads",
+      "risk": "safe",
+      "action": "disable",
+      "description": "Envio automático de relatórios de falhas da TV para servidores externos."
+    },
+    {
+      "package": "com.android.tv.feedbackconsent",
+      "name": "Feedback Consent",
+      "category": "telemetry_ads",
+      "risk": "safe",
+      "action": "disable",
+      "description": "Serviço de consentimento de recolha de telemetria."
+    },
+    {
+      "package": "com.android.settings.intelligence",
+      "name": "Settings Suggestions",
+      "category": "telemetry_ads",
+      "risk": "safe",
+      "action": "disable",
+      "description": "Sugestões inteligentes nas definições do sistema."
+    },
+    {
+      "package": "com.android.printspooler",
+      "name": "Print Spooler",
+      "category": "bloatware",
+      "risk": "safe",
+      "action": "disable",
+      "description": "Serviço de impressão em segundo plano (desnecessário em TVs/Boxes)."
+    },
+    {
+      "package": "com.google.android.play.games",
+      "name": "Google Play Games",
+      "category": "optional",
+      "risk": "safe",
+      "action": "disable",
+      "description": "Serviço de jogos da Google Play."
+    },
+    {
+      "package": "com.google.android.videos",
+      "name": "Google TV / Play Movies",
+      "category": "optional",
+      "risk": "safe",
+      "action": "disable",
+      "description": "App de aluguer de filmes da Google."
+    },
+    {
+      "package": "com.google.android.apps.mediashell",
+      "name": "Chromecast Built-in",
+      "category": "caution",
+      "risk": "caution",
+      "action": "disable",
+      "warning": "Desativar este pacote impede o envio de conteúdos via Chromecast para a TV.",
+      "description": "Recetor Chromecast integrado no sistema."
+    },
+    {
+      "package": "com.google.android.katniss",
+      "name": "Google Assistant (Katniss)",
+      "category": "caution",
+      "risk": "caution",
+      "action": "disable",
+      "warning": "Desativar este pacote desativa o botão de microfone e pesquisa por voz no comando.",
+      "description": "Assistente de voz e pesquisa da Google para Android TV."
+    },
+    {
+      "package": "com.google.android.tvlauncher",
+      "name": "Android TV Home (Stock Launcher)",
+      "category": "launcher",
+      "risk": "launcher_guard",
+      "action": "disable",
+      "warning": "Requer um launcher alternativo instalado e ativo (ex: Projectivy Launcher).",
+      "description": "Ecrã inicial clássico da Android TV."
+    },
+    {
+      "package": "com.google.android.apps.tv.launcherx",
+      "name": "Google TV Home (Stock Launcher)",
+      "category": "launcher",
+      "risk": "launcher_guard",
+      "action": "disable",
+      "warning": "Requer um launcher alternativo instalado e ativo (ex: Projectivy Launcher).",
+      "description": "Ecrã inicial da Google TV."
+    }
+  ],
+  "brands": {
+    "xiaomi": [
+      {
+        "package": "com.miui.tv.analytics",
+        "name": "MIUI TV Analytics",
+        "category": "telemetry_ads",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Recolha de estatísticas e telemetria da Xiaomi."
+      },
+      {
+        "package": "com.xiaomi.statistic",
+        "name": "Xiaomi Statistics",
+        "category": "telemetry_ads",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Serviço de métricas de utilização da Xiaomi."
+      },
+      {
+        "package": "com.mitv.tvhome.mitvplus",
+        "name": "Xiaomi TV+",
+        "category": "bloatware",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Canais promocionais Xiaomi TV+ pré-instalados."
+      },
+      {
+        "package": "com.mitv.tvhome.michannel",
+        "name": "Mi Channel",
+        "category": "bloatware",
+        "risk": "safe",
+        "action": "disable",
+        "description": "App de canais promocionais da Xiaomi."
+      },
+      {
+        "package": "com.mitv.tvhome.atv",
+        "name": "PatchWall",
+        "category": "bloatware",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Interface alternativa PatchWall da Xiaomi."
+      }
+    ],
+    "tcl": [
+      {
+        "package": "com.tcl.bi",
+        "name": "TCL Business Intelligence (Telemetria)",
+        "category": "telemetry_ads",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Recolha de telemetria e análise de utilização da TCL."
+      },
+      {
+        "package": "com.tcl.partnercustomizer",
+        "name": "TCL Partner Customizer",
+        "category": "bloatware",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Personalização promocional e sugestões de parceiros TCL."
+      },
+      {
+        "package": "com.tcl.appcenter",
+        "name": "TCL App Center",
+        "category": "bloatware",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Loja de aplicações redundante da TCL."
+      },
+      {
+        "package": "com.tcl.guard",
+        "name": "TCL Safety Guard",
+        "category": "bloatware",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Utilitário de limpeza/otimização em segundo plano da TCL."
+      }
+    ],
+    "sony": [
+      {
+        "package": "tv.samba.ssm",
+        "name": "Samba Interactive TV (ACR)",
+        "category": "telemetry_ads",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Reconhecimento automático de conteúdo (rastreio do que vê na TV)."
+      },
+      {
+        "package": "com.sony.dtv.recommendationservice",
+        "name": "Sony Recommendation Service",
+        "category": "telemetry_ads",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Serviço de recomendações da Sony."
+      },
+      {
+        "package": "com.sony.dtv.braviasyncservice",
+        "name": "Bravia Sync Service",
+        "category": "optional",
+        "risk": "caution",
+        "action": "disable",
+        "warning": "Pode afetar o controlo HDMI-CEC entre a TV Sony e soundbars/boxes.",
+        "description": "Serviço de sincronização HDMI-CEC da Sony."
+      }
+    ],
+    "philips": [
+      {
+        "package": "org.droidtv.nettvregistration",
+        "name": "Philips NetTV Registration",
+        "category": "telemetry_ads",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Serviço de registo promocional da TV Philips."
+      },
+      {
+        "package": "org.droidtv.demome",
+        "name": "Philips DemoMe",
+        "category": "bloatware",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Modo de demonstração de loja em TVs Philips."
+      }
+    ],
+    "hisense": [
+      {
+        "package": "com.hisense.tv.ad",
+        "name": "Hisense Ad Service",
+        "category": "telemetry_ads",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Serviço de publicidade da Hisense."
+      },
+      {
+        "package": "com.hisense.service.analytics",
+        "name": "Hisense Analytics",
+        "category": "telemetry_ads",
+        "risk": "safe",
+        "action": "disable",
+        "description": "Recolha de métricas e telemetria da Hisense."
+      }
+    ]
+  }
+}

@@ -1,0 +1,187 @@
+name: Build DroidTV Clean Portable (Windows & macOS)
+
+on:
+  push:
+    branches: [ main ]
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SCRCPY_VERSION: "3.1"
+
+jobs:
+  build-portable:
+    name: Build (${{ matrix.platform_label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            platform_label: windows-x64
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            platform_label: macos-arm64
+          # Descomenta o bloco abaixo se também quiseres compilar para Macs Intel antigos:
+          # - os: macos-13
+          #   target: x86_64-apple-darwin
+          #   platform_label: macos-x64
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Configurar Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust (Cargo)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      # -----------------------------------------------------------------------
+      # Preparar binários Sidecar (ADB + Scrcpy) automaticamente em CI
+      # Evita ter de guardar executáveis pesados dentro do repositório Git
+      # -----------------------------------------------------------------------
+      - name: Descarregar ADB e Scrcpy (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "src-tauri/binaries"
+          New-Item -ItemType Directory -Force -Path "portable-deps"
+
+          # 1. Android Platform Tools (ADB)
+          Invoke-WebRequest -Uri "https://dl.google.com/android/repository/platform-tools-latest-windows.zip" -OutFile "platform-tools.zip"
+          Expand-Archive -Path "platform-tools.zip" -DestinationPath "tmp-adb" -Force
+          Copy-Item "tmp-adb/platform-tools/adb.exe" "src-tauri/binaries/adb-${{ matrix.target }}.exe"
+          Copy-Item "tmp-adb/platform-tools/AdbWinApi.dll" "portable-deps/"
+          Copy-Item "tmp-adb/platform-tools/AdbWinUsbApi.dll" "portable-deps/"
+
+          # 2. Scrcpy
+          $scrcpyUrl = "https://github.com/Genymobile/scrcpy/releases/download/v$env:SCRCPY_VERSION/scrcpy-win64-v$env:SCRCPY_VERSION.zip"
+          Invoke-WebRequest -Uri $scrcpyUrl -OutFile "scrcpy.zip"
+          Expand-Archive -Path "scrcpy.zip" -DestinationPath "tmp-scrcpy" -Force
+          $scrcpyDir = (Get-ChildItem -Path "tmp-scrcpy" -Directory | Select-Object -First 1).FullName
+
+          Copy-Item "$scrcpyDir/scrcpy.exe" "src-tauri/binaries/scrcpy-${{ matrix.target }}.exe"
+          Copy-Item "$scrcpyDir/scrcpy-server" "portable-deps/"
+          Copy-Item "$scrcpyDir/*.dll" "portable-deps/" -Force
+
+      - name: Descarregar ADB e Scrcpy (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p src-tauri/binaries portable-deps
+
+          # 1. Android Platform Tools (ADB)
+          curl -L "https://dl.google.com/android/repository/platform-tools-latest-darwin.zip" -o platform-tools.zip
+          unzip -q platform-tools.zip -d tmp-adb
+          cp tmp-adb/platform-tools/adb "src-tauri/binaries/adb-${{ matrix.target }}"
+          chmod +x "src-tauri/binaries/adb-${{ matrix.target }}"
+
+          # 2. Scrcpy (seleciona arquitetura correta)
+          if [ "${{ matrix.target }}" = "aarch64-apple-darwin" ]; then
+            SCRCPY_ARCH="aarch64"
+          else
+            SCRCPY_ARCH="x86_64"
+          fi
+
+          curl -L "https://github.com/Genymobile/scrcpy/releases/download/v${SCRCPY_VERSION}/scrcpy-macos-${SCRCPY_ARCH}-v${SCRCPY_VERSION}.tar.gz" -o scrcpy.tar.gz
+          mkdir -p tmp-scrcpy
+          tar -xzf scrcpy.tar.gz -C tmp-scrcpy --strip-components=1
+          cp tmp-scrcpy/scrcpy "src-tauri/binaries/scrcpy-${{ matrix.target }}"
+          chmod +x "src-tauri/binaries/scrcpy-${{ matrix.target }}"
+          cp tmp-scrcpy/scrcpy-server portable-deps/
+
+      # -----------------------------------------------------------------------
+      # Build Frontend + Tauri v2
+      # -----------------------------------------------------------------------
+      - name: Instalar dependências do Frontend
+        run: npm ci || npm install
+
+      - name: Compilar aplicação Tauri
+        run: npm run tauri build -- --target ${{ matrix.target }}
+
+      # -----------------------------------------------------------------------
+      # Empacotar versões 100% Portáteis (.zip)
+      # -----------------------------------------------------------------------
+      - name: Empacotar Windows Portable (.zip)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $distDir = "dist-portable/DroidTV-Clean-Portable"
+          New-Item -ItemType Directory -Force -Path $distDir
+
+          # Copia o executável principal compilado pelo Tauri
+          $exe = Get-ChildItem -Path "src-tauri/target/${{ matrix.target }}/release/*.exe" | Where-Object { $_.Name -notmatch "build-script" } | Select-Object -First 1
+          Copy-Item $exe.FullName "$distDir/"
+
+          # Copia sidecars e DLLs necessárias para rodar diretamente de qualquer pasta ou pen USB
+          Copy-Item "src-tauri/binaries/adb-${{ matrix.target }}.exe" "$distDir/adb.exe"
+          Copy-Item "src-tauri/binaries/scrcpy-${{ matrix.target }}.exe" "$distDir/scrcpy.exe"
+          Copy-Item "portable-deps/*" "$distDir/" -Force
+
+          Compress-Archive -Path "$distDir/*" -DestinationPath "DroidTV-Clean-Portable-${{ matrix.platform_label }}.zip" -Force
+
+      - name: Empacotar macOS Portable (.app em .zip)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          APP_PATH=$(find "src-tauri/target/${{ matrix.target }}/release/bundle/macos" -maxdepth 1 -name "*.app" | head -n 1)
+          echo "A empacotar: $APP_PATH"
+
+          # Garante que o scrcpy-server fica dentro dos Resources da .app
+          cp portable-deps/scrcpy-server "$APP_PATH/Contents/Resources/"
+
+          # Usa ditto para preservar permissões executáveis e estrutura de bundle macOS
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "DroidTV-Clean-Portable-${{ matrix.platform_label }}.zip"
+
+      - name: Guardar Artifact do Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: DroidTV-Clean-Portable-${{ matrix.platform_label }}
+          path: DroidTV-Clean-Portable-${{ matrix.platform_label }}.zip
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # Publicação automática em GitHub Releases quando crias uma tag (ex: v1.0.0)
+  # ---------------------------------------------------------------------------
+  release:
+    name: Publicar GitHub Release
+    needs: build-portable
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descarregar todos os artifacts portáteis
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Criar GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          body: |
+            ### DroidTV Clean Portable
+
+            - **Windows (x64 Portable):** Descompacta o `.zip` para qualquer pasta ou pen USB e executa diretamente (não requer instalação).
+            - **macOS (Apple Silicon):** Descompacta o `.zip` e corre a `.app`. Se o Gatekeeper bloquear a primeira abertura por não estar assinada, executa uma vez no Terminal:
+              ```bash
+              xattr -cr "DroidTV Clean Portable.app"
+              ```
+          files: |
+            release-artifacts/*.zip

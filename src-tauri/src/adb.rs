@@ -82,6 +82,10 @@ fn resolve_binary(name: &str) -> String {
 
     if let Ok(current_exe) = std::env::current_exe() {
         if let Some(dir) = current_exe.parent() {
+            let bin_subdir = dir.join("bin").join(&exe_name);
+            if bin_subdir.exists() {
+                return bin_subdir.to_string_lossy().to_string();
+            }
             let local_bin = dir.join(&exe_name);
             if local_bin.exists() {
                 return local_bin.to_string_lossy().to_string();
@@ -314,12 +318,15 @@ pub fn start_scrcpy(
     let mut cmd = Command::new(&scrcpy_bin);
     cmd.args(["-s", &target, "--window-title", &format!("DroidTV Mirror — {}", target)]);
 
-    // Garante que scrcpy-server é encontrado em pastas portáteis Windows ou bundles .app macOS
+    // Garante que scrcpy-server é encontrado em bin/ (Windows), junto ao exe, ou em Resources (macOS)
     if let Ok(current_exe) = std::env::current_exe() {
         if let Some(dir) = current_exe.parent() {
+            let in_bin = dir.join("bin").join("scrcpy-server");
             let beside_exe = dir.join("scrcpy-server");
             let macos_resources = dir.join("../Resources/scrcpy-server");
-            if beside_exe.exists() {
+            if in_bin.exists() {
+                cmd.env("SCRCPY_SERVER_PATH", in_bin);
+            } else if beside_exe.exists() {
                 cmd.env("SCRCPY_SERVER_PATH", beside_exe);
             } else if macos_resources.exists() {
                 cmd.env("SCRCPY_SERVER_PATH", macos_resources);
@@ -406,22 +413,30 @@ pub async fn check_cleanyourtv_updates(current_sha: Option<String>) -> Result<Cl
 fn resolve_state_file(app: &AppHandle, writable: bool) -> PathBuf {
     let filename = "droidtv_clean_state.json";
 
-    // Preferir ficheiro portátil junto ao executável (ideal para pen USB)
+    // Preferir pasta portátil data/ junto ao executável (ideal para pen USB)
     if let Ok(current_exe) = std::env::current_exe() {
         if let Some(dir) = current_exe.parent() {
-            let portable_path = dir.join(filename);
-            if !writable && portable_path.exists() {
-                return portable_path;
+            let data_dir = dir.join("data");
+            let data_path = data_dir.join(filename);
+            let legacy_path = dir.join(filename);
+
+            if !writable {
+                if data_path.exists() {
+                    return data_path;
+                }
+                if legacy_path.exists() {
+                    return legacy_path;
+                }
             }
             if writable {
-                // Testa se a pasta do executável permite escrita
-                if std::fs::OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(&portable_path)
-                    .is_ok()
+                if std::fs::create_dir_all(&data_dir).is_ok()
+                    && std::fs::OpenOptions::new()
+                        .create(true)
+                        .append(true)
+                        .open(&data_path)
+                        .is_ok()
                 {
-                    return portable_path;
+                    return data_path;
                 }
             }
         }

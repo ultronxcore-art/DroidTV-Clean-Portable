@@ -123,17 +123,17 @@ jobs:
         shell: pwsh
         run: |
           $distDir = "dist-portable/DroidTV-Clean-Portable"
-          New-Item -ItemType Directory -Force -Path $distDir
+          New-Item -ItemType Directory -Force -Path "$distDir/bin", "$distDir/data"
 
           # Copia o executável principal compilado pelo Tauri (exclui sidecars adb/scrcpy)
           $exe = Get-ChildItem -Path "src-tauri/target/${{ matrix.target }}/release/*.exe" | Where-Object { $_.Name -notmatch "build-script|^adb\.exe$|^scrcpy\.exe$" } | Select-Object -First 1
           if (-not $exe) { throw "Executável principal da aplicação não encontrado!" }
           Copy-Item $exe.FullName "$distDir/"
 
-          # Copia sidecars e DLLs necessárias para rodar diretamente de qualquer pasta ou pen USB
-          Copy-Item "src-tauri/binaries/adb-${{ matrix.target }}.exe" "$distDir/adb.exe"
-          Copy-Item "src-tauri/binaries/scrcpy-${{ matrix.target }}.exe" "$distDir/scrcpy.exe"
-          Copy-Item "portable-deps/*" "$distDir/" -Force
+          # Copia sidecars e DLLs para bin/ mantendo a raiz limpa
+          Copy-Item "src-tauri/binaries/adb-${{ matrix.target }}.exe" "$distDir/bin/adb.exe"
+          Copy-Item "src-tauri/binaries/scrcpy-${{ matrix.target }}.exe" "$distDir/bin/scrcpy.exe"
+          Copy-Item "portable-deps/*" "$distDir/bin/" -Force
 
           Compress-Archive -Path "$distDir/*" -DestinationPath "DroidTV-Clean-Portable-${{ matrix.platform_label }}.zip" -Force
 

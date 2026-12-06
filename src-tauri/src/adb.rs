@@ -316,6 +316,7 @@ pub fn start_scrcpy(
 ) -> Result<String, String> {
     let scrcpy_bin = resolve_binary("scrcpy");
     let mut cmd = Command::new(&scrcpy_bin);
+    cmd.env("ADB", resolve_binary("adb"));
     cmd.args(["-s", &target, "--window-title", &format!("DroidTV Mirror — {}", target)]);
 
     // Garante que scrcpy-server é encontrado em bin/ (Windows), junto ao exe, ou em Resources (macOS)
@@ -413,7 +414,8 @@ pub async fn check_cleanyourtv_updates(current_sha: Option<String>) -> Result<Cl
 fn resolve_state_file(app: &AppHandle, writable: bool) -> PathBuf {
     let filename = "droidtv_clean_state.json";
 
-    // Preferir pasta portátil data/ junto ao executável (ideal para pen USB)
+    // Preferir pasta portátil data/ junto ao executável (ideal para pen USB; no macOS usa Application Support para não alterar a .app assinada)
+    #[cfg(not(target_os = "macos"))]
     if let Ok(current_exe) = std::env::current_exe() {
         if let Some(dir) = current_exe.parent() {
             let data_dir = dir.join("data");

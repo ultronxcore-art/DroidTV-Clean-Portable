@@ -105,6 +105,7 @@ jobs:
           cp tmp-scrcpy/scrcpy "src-tauri/binaries/scrcpy-${{ matrix.target }}"
           chmod +x "src-tauri/binaries/scrcpy-${{ matrix.target }}"
           cp tmp-scrcpy/scrcpy-server portable-deps/
+          find tmp-scrcpy -maxdepth 2 -name "*.dylib" -exec cp {} portable-deps/ \;
 
       # -----------------------------------------------------------------------
       # Build Frontend + Tauri v2
@@ -144,8 +145,12 @@ jobs:
           APP_PATH=$(find "src-tauri/target/${{ matrix.target }}/release/bundle/macos" -maxdepth 1 -name "*.app" | head -n 1)
           echo "A empacotar: $APP_PATH"
 
-          # Garante que o scrcpy-server fica dentro dos Resources da .app
+          # Garante que o scrcpy-server e eventuais .dylib ficam dentro da .app
           cp portable-deps/scrcpy-server "$APP_PATH/Contents/Resources/"
+          find portable-deps -maxdepth 1 -name "*.dylib" -exec cp {} "$APP_PATH/Contents/MacOS/" \;
+
+          # Assinatura ad-hoc obrigatória em Apple Silicon após modificar a .app
+          codesign --force --deep --sign - "$APP_PATH"
 
           # Usa ditto para preservar permissões executáveis e estrutura de bundle macOS
           ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "DroidTV-Clean-Portable-${{ matrix.platform_label }}.zip"
@@ -180,9 +185,9 @@ jobs:
             ### DroidTV Clean Portable
 
             - **Windows (x64 Portable):** Descompacta o `.zip` para qualquer pasta ou pen USB e executa diretamente (não requer instalação).
-            - **macOS (Apple Silicon):** Descompacta o `.zip` e corre a `.app`. Se o Gatekeeper bloquear a primeira abertura por não estar assinada, executa uma vez no Terminal:
+            - **macOS (Apple Silicon):** Extrai o `.zip` com o utilitário nativo do macOS (duplo clique no Finder) e arrasta para `/Applications`. Se o Gatekeeper bloquear a primeira abertura por não ter assinatura Apple Developer, executa uma vez no Terminal:
               ```bash
-              xattr -cr "DroidTV Clean Portable.app"
+              xattr -cr "/Applications/DroidTV Clean Portable.app"
               ```
           files: |
             release-artifacts/*.zip

@@ -882,16 +882,32 @@ function init() {
   });
 }
 
+/**
+ * Maps legacy remote keycodes to compatible equivalents on modern Android TV (SDK 30+).
+ * On Android 11–14+ (e.g. Google TV / Xiaomi MiTV), KEYCODE_MENU (82) is ignored by the
+ * launcher and system UI, whereas KEYCODE_SETTINGS (176) opens the TV menu/options overlay.
+ */
+function resolveRemoteKeycode(keycode) {
+  if (keycode === 82) {
+    const sdk = Number(state.deviceInfo?.sdk_version || 0);
+    if (sdk === 0 || sdk >= 30) {
+      return 176;
+    }
+  }
+  return keycode;
+}
+
 async function sendKey(keycode) {
   if (!state.target) {
     showToast(t('toast.connectRemote'), 'warning');
     return;
   }
+  const effectiveKeycode = resolveRemoteKeycode(keycode);
   try {
-    const res = await invoke('send_tv_keyevent', { target: state.target, keycode });
+    const res = await invoke('send_tv_keyevent', { target: state.target, keycode: effectiveKeycode });
     logConsole(res.command, res.stdout, res.stderr, res.success);
   } catch (err) {
-    logConsole(`input keyevent ${keycode}`, '', String(err), false);
+    logConsole(`input keyevent ${effectiveKeycode}`, '', String(err), false);
     showToast(String(err), 'error');
   }
 }
